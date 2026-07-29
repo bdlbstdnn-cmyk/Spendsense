@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SpendSense — Effortless Easypaisa Finance Tracking</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                    },
+                    colors: {
+                        'spend': {
+                            50: '#e6fff3',
+                            100: '#b3ffe0',
+                            200: '#80ffcd',
+                            300: '#4dffb9',
+                            400: '#00e68a',
+                            500: '#00d084', // Easypaisa-ish primary
+                            600: '#00a668',
+                            700: '#007d4e',
+                            800: '#005334',
+                            900: '#002a1a',
+                        },
+                        dark: {
+                            950: '#020202',
+                            900: '#050505',
+                            800: '#0a0a0a',
+                            700: '#111111',
+                            600: '#1a1a1a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --spend-500: #00d084;
+            --spend-400: #00e68a;
+            --cursor-size: 20px;
+        }
+
+        body {
+            background-color: #020202;
+            color: #ffffff;
+            overflow-x: hidden;
+            cursor: none; /* Custom cursor takeover */
+        }
+
+        /* Noise Overlay for Premium Texture */
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 9998;
+            opacity: 0.4;
+        }
+
+        /* Custom Cursor */
+        #cursor {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: var(--cursor-size);
+            height: var(--cursor-size);
+            border: 2px solid var(--spend-500);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 10000;
+            transform: translate(-50%, -50%);
+            transition: width 0.2s, height 0.2s, background 0.2s;
+            mix-blend-mode: difference;
+        }
+        #cursor.hovered {
+            width: 50px;
+            height: 50px;
+            background: rgba(0, 208, 132, 0.2);
+            border-color: #fff;
+        }
+
+        /* Loader */
+        #loader {
+            position: fixed;
+            inset: 0;
+            background: #020202;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .loader-text {
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--spend-500);
+            font-size: 0.875rem;
+            margin-top: 1rem;
+            letter-spacing: 0.1em;
+        }
+
+        /* 3D Phone Stage */
+        .stage {
+            perspective: 1200px;
+            transform-style: preserve-3d;
+        }
+        .phone-wrapper {
+            position: relative;
+            width: 300px;
+            height: 600px;
+            transform-style: preserve-3d;
+            transition: transform 0.1s ease-out;
+            will-change: transform;
+        }
+
+        /* The Phone Chassis */
+        .phone-frame {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(145deg, #1f1f1f, #0d0d0d);
+            border-radius: 44px;
+            position: relative;
+            box-shadow: 
+                0 0 0 2px rgba(255,255,255,0.06),
+                0 40px 80px -20px rgba(0,0,0,0.9),
+                0 0 60px rgba(0, 208, 132, 0.12);
+            transform-style: preserve-3d;
+            z-index: 2;
+        }
+
+        /* Holographic Rotating Border */
+        .phone-frame::before {
+            content: "";
+            position: absolute;
+            inset: -2px;
+            border-radius: 46px;
+            padding: 2px;
+            background: conic-gradient(
+                from var(--angle, 0deg),
+                transparent 0%,
+                var(--spend-500) 10%,
+                transparent 20%,
+                transparent 80%,
+                var(--spend-400) 90%,
+                transparent 100%
+            );
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            opacity: 0.6;
+            animation: borderSpin 6s linear infinite;
+            pointer-events: none;
+        }
+        @property --angle {
+            syntax: '<angle>';
+            initial-value: 0deg;
+            inherits: false;
+        }
+        @keyframes borderSpin {
+            to { --angle: 360deg; }
+        }
+
+        /* Screen */
+        .phone-screen {
+            position: absolute;
+            inset: 10px;
+            background: #000;
+            border-radius: 34px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            z-index: 3;
+        }
+
+        /* Screen Reflection/Shine */
+        .phone-reflection {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.03) 45%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 55%, transparent 60%);
+            border-radius: 44px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Notch */
+        .notch {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100px;
+            height: 24px;
+            background: #0a0a0a;
+            border-radius: 12px;
+            z-index: 20;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .notch-cam {
+            width: 8px;
+            height: 8px;
+            background: #1a1a1a;
+            border-radius: 50%;
+            border: 1px solid #333;
+        }
+
+        /* Notification Layer */
+        .notification-layer {
+            position: absolute;
+            top: -120px;
+            left: 12px;
+            right: 12px;
+            z-index: 30;
+            transition: top 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .notification-layer.active {
+            top: 40px;
+        }
+        .notification-card {
+            background: rgba(20, 20, 20, 0.85);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 14px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transform-origin: top center;
+        }
+        .parse-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0, 208, 132, 0.1);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 10px;
+            color: var(--spend-500);
+            opacity: 0;
+            pointer-events: none;
+        }
+        .scanline {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--spend-500);
+            box-shadow: 0 0 10px var(--spend-500);
+            top: 0;
+            opacity: 0;
+        }
+
+        /* App UI Internals */
+        .app-header {
+            padding: 50px 20px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .balance-label {
+            font-size: 12px;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 4px;
+        }
+        .balance-amount {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 32px;
+            font-weight: 700;
+            background: linear-gradient(to right, #fff, #ccc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .income-expense {
+            display: flex;
+            gap: 10px;
+            padding: 0 20px;
+            margin-bottom: 20px;
+        }
+        .income-card, .expense-card {
+            flex: 1;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 14px;
+        }
+        .ie-label { font-size: 11px; color: #666; margin-bottom: 4px; }
+        .ie-amount { font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; }
+        .ie-amount.up { color: var(--spend-500); }
+        .ie-amount.down { color: #ff3366; }
+
+        .transactions-list {
+            flex: 1;
+            overflow: hidden;
+            padding: 0 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .tx-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: rgba(255,255,255,0.02);
+            border-radius: 14px;
+            border: 1px solid rgba(255,255,255,0.04);
+            transform: translateX(120%);
+            opacity: 0;
+            transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s;
+        }
+        .tx-item.show {
+            transform: translateX(0);
+            opacity: 1;
+        }
+        .tx-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: rgba(0, 208, 132, 0.1);
+            display: grid;
+            place-items: center;
+            color: var(--spend-500);
+            font-size: 16px;
+        }
+        .tx-icon.sent { background: rgba(255, 51, 102, 0.1); color: #ff3366; }
+        .tx-details { flex: 1; }
+        .tx-title { font-size: 13px; font-weight: 600; color: #eee; margin-bottom: 2px; }
+        .tx-sub { font-size: 11px; color: #555; }
+        .tx-amt { font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 600; }
+        .tx-amt.recv { color: var(--spend-500); }
+        .tx-amt.sent { color: #ff3366; }
+
+        .mini-chart {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 6px;
+            height: 50px;
+            margin: 0 20px 20px;
+        }
+        .bar {
+            width: 8px;
+            background: linear-gradient(to top, var(--spend-600), var(--spend-400));
+            border-radius: 4px;
+            opacity: 0.6;
+        }
+
+        /* Floating Elements behind phone */
+        .float-orb {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(60px);
+            opacity: 0.4;
+            pointer-events: none;
+        }
+
+        /* Sections */
+        .section-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: clamp(2.5rem, 6vw, 4.5rem);
+            line-height: 1;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+        }
+        .gradient-text {
+            background: linear-gradient(135deg, #ffffff 0%, var(--spend-400) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* Magnetic Buttons */
+        .magnetic-btn {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px 32px;
+            background: linear-gradient(135deg, var(--spend-500), var(--spend-600));
+            color: #000;
+            font-weight: 700;
+            border-radius: 100px;
+            overflow: hidden;
+            transition: transform 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+            box-shadow: 0 0 40px rgba(0, 208, 132, 0.3);
+        }
+        .magnetic-btn::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255,255,255,0.2), transparent);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .magnetic-btn:hover::before { opacity: 1; }
+        .magnetic-btn.secondary {
+            background: rgba(255,255,255,0.05);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: none;
+            backdrop-filter: blur(10px);
+        }
+
+        /* Feature Cards 3D Tilt */
+        .feature-card {
+            background: linear-gradient(145deg, rgba(255,255,255,0.05), rgba(255,255,255,0.01));
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 24px;
+            padding: 40px;
+            position: relative;
+            overflow: hidden;
+            transform-style: preserve-3d;
+            transition: transform 0.1s;
+        }
+        .feature-card::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 1px;
+            background: linear-gradient(90deg, transparent, var(--spend-500), transparent);
+            opacity: 0.5;
+        }
+        .feature-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            background: rgba(0, 208, 132, 0.1);
+            display: grid;
+            place-items: center;
+            color: var(--spend-500);
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+
+        /* Glow effects */
+        .glow-text {
+            text-shadow: 0 0 40px rgba(0, 208, 132, 0.4);
+        }
+
+        /* WebGL Canvas */
+        #webgl-bg {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* Scroll velocity skew is handled in JS */
+
+        /* Download Section Particles */
+        .dl-particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: var(--spend-500);
+            border-radius: 50%;
+            pointer-events: none;
+        }
+
+        @media (max-width: 768px) {
+            .phone-wrapper { transform: scale(0.85) !important; }
+            #cursor { display: none; }
+            body { cursor: auto; }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-spend-500 selection:text-black">
+
+    <!-- Custom Cursor -->
+    <div id="cursor"></div>
+
+    <!-- Loader -->
+    <div id="loader">
+        <svg width="60" height="60" viewBox="0 0 60 60" fill="none">
+            <circle cx="30" cy="30" r="28" stroke="#1a1a1a" stroke-width="2"/>
+            <circle cx="30" cy="30" r="28" stroke="url(#grad)" stroke-width="2" stroke-linecap="round" stroke-dasharray="176" stroke-dashoffset="176" id="loader-circle"/>
+            <defs>
+                <linearGradient id="grad" x1="0" y1="0" x2="60" y2="60">
+                    <stop offset="0%" stop-color="#00d084"/>
+                    <stop offset="100%" stop-color="#00e68a"/>
+                </linearGradient>
+            </defs>
+        </svg>
+        <div class="loader-text">INITIALIZING SPENDSENSE</div>
+    </div>
+
+    <!-- WebGL Background -->
+    <canvas id="webgl-bg"></canvas>
+
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full z-50 border-b border-white/5 bg-dark-950/70 backdrop-blur-xl">
+        <div class="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+            <a href="#" class="text-2xl font-display font-bold tracking-tight flex items-center gap-2 group">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-spend-400 to-spend-600 flex items-center justify-center text-black font-bold text-sm group-hover:scale-110 transition-transform">
+                    S
+                </div>
+                <span>SpendSense</span>
+            </a>
+            <div class="hidden md:flex items-center gap-8 text-sm font-medium text-gray-400">
+                <a href="#features" class="hover:text-white transition-colors link-hover">Features</a>
+                <a href="#demo" class="hover:text-white transition-colors link-hover">Live Demo</a>
+                <a href="#how-it-works" class="hover:text-white transition-colors link-hover">How it Works</a>
+            </div>
+            <a href="spendsense.apk" download class="magnetic-btn text-sm py-3 px-6 hidden md:inline-flex">
+                <span>Download APK</span>
+                <svg class="w-4 h-4 ml-2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            </a>
+        </div>
+    </nav>
+
+    <main>
+        <!-- HERO SECTION -->
+        <section class="relative min-h-screen flex items-center pt-20 overflow-hidden">
+            <!-- Background Orbs -->
+            <div class="float-orb w-96 h-96 bg-spend-500 top-20 -left-20 animate-pulse" style="animation-duration: 8s;"></div>
+            <div class="float-orb w-72 h-72 bg-blue-600 bottom-20 right-10 animate-pulse" style="animation-duration: 10s;"></div>
+
+            <div class="max-w-7xl mx-auto px-6 grid lg:grid-cols-2 gap-16 items-center relative z-10 w-full">
+                
+                <!-- Text Content -->
+                <div class="space-y-8 hero-content">
+                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 border border-white/10 text-xs font-mono text-spend-400 uppercase tracking-widest">
+                        <span class="w-2 h-2 rounded-full bg-spend-500 animate-pulse"></span>
+                        Exclusively for Easypaisa
+                    </div>
+                    
+                    <h1 class="section-title">
+                        Finance tracking <br/>
+                        that just <span class="gradient-text glow-text">happens</span>
+                    </h1>
+                    
+                    <p class="text-lg text-gray-400 max-w-lg leading-relaxed">
+                        No manual entries. No guesswork. SpendSense listens to your Easypaisa notifications, parses them automatically, and builds your complete financial picture in real-time.
+                    </p>
+
+                    <div class="flex flex-wrap gap-4">
+                        <a href="spendsense.apk" download class="magnetic-btn text-base">
+                            Download spendsense.apk
+                        </a>
+                        <a href="#demo" class="magnetic-btn secondary text-base">
+                            See Live Demo
+                        </a>
+                    </div>
+
+                    <div class="flex items-center gap-6 pt-4 text-sm text-gray-500 font-mono">
+                        <div class="flex items-center gap-2">
+                            <svg class="w-4 h-4 text-spend-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                            100% Offline Parsing
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <svg class="w-4 h-4 text-spend-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                            AES Encrypted
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3D Phone Hero -->
+                <div class="stage flex justify-center items-center h-[700px] relative" id="hero-stage">
+                    
+                    <div class="phone-wrapper" id="hero-phone">
+                        <div class="phone-frame">
+                            <div class="phone-screen bg-dark-950">
+                                <!-- Status Bar -->
+                                <div class="flex justify-between items-center px-6 pt-3 pb-1 text-[10px] text-gray-400 font-mono">
+                                    <span>09:41</span>
+                                    <div class="flex gap-1">
+                                        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+                                        <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4z"/></svg>
+                                    </div>
+                                </div>
+
+                                <!-- App Header -->
+                                <div class="app-header">
+                                    <div>
+                                        <div class="balance-label">Total Balance</div>
+                                        <div class="balance-amount" id="hero-balance">Rs. 45,200</div>
+                                    </div>
+                                    <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-spend-500 to-spend-300"></div>
+                                </div>
+
+                                <!-- Income Expense -->
+                                <div class="income-expense">
+                                    <div class="income-card">
+                                        <div class="ie-label">Income</div>
+                                        <div class="ie-amount up" id="hero-income">Rs. 82,400</div>
+                                    </div>
+                                    <div class="expense-card">
+                                        <div class="ie-label">Expense</div>
+                                        <div class="ie-amount down" id="hero-expense">Rs. 37,200</div>
+                                    </div>
+                                </div>
+
+                                <!-- Mini Chart -->
+                                <div class="mini-chart" id="mini-chart">
+                                    <div class="bar" style="height: 30%"></div>
+                                    <div class="bar" style="height: 50%"></div>
+                                    <div class="bar" style="height: 40%"></div>
+                                    <div class="bar" style="height: 70%"></div>
+                                    <div class="bar" style="height: 55%"></div>
+                                    <div class="bar" style="height: 85%; opacity: 1; background: var(--spend-400)"></div>
+                                </div>
+
+                                <!-- Transactions -->
+                                <div class="text-sm font-semibold text-gray-300 px-5 mb-2 flex justify-between items-center">
+                                    <span>Recent</span>
+                                    <span class="text-xs text-spend-500 font-mono cursor-pointer">View All</span>
+                                </div>
+                                <div class="transactions-list" id="hero-tx-list">
+                                    <div class="tx-item show">
+                                        <div class="tx-icon">↓</div>
+                                        <div class="tx-details">
+                                            <div class="tx-title">Ahmed Khan</div>
+                                            <div class="tx-sub">Today, 10:23 AM</div>
+                                        </div>
+                                        <div class="tx-amt recv">+2,500</div>
+                                    </div>
+                                    <div class="tx-item show">
+                                        <div class="tx-icon sent">↑</div>
+                                        <div class="tx-details">
+                                            <div class="tx-title">Utility Bill</div>
+                                            <div class="tx-sub">Yesterday</div>
+                                        </div>
+                                        <div class="tx-amt sent">-1,200</div>
+                                    </div>
+                                    <div class="tx-item show">
+                                        <div class="tx-icon">↓</div>
+                                        <div class="tx-details">
+                                            <div class="tx-title">Sana Malik</div>
+                                            <div class="tx-sub">Yesterday</div>
+                                        </div>
+                                        <div class="tx-amt recv">+5,000</div>
+                                    </div>
+                                </div>
+
+                                <!-- Notification Popup -->
+                                <div class="notification-layer" id="hero-notification">
+                                    <div class="notification-card">
+                                        <div class="flex items-start gap-3">
+                                            <div class="w-8 h-8 rounded-lg bg-green-900/30 flex items-center justify-center text-sm">📱</div>
+                                            <div class="flex-1 min-w-0">
+                                                <div class="text-xs text-gray-400 mb-0.5">Easypaisa</div>
+                                                <div class="text-sm font-medium text-white truncate" id="notif-text">You have received Rs. 2,500</div>
+                                                <div class="text-[10px] text-gray-500 mt-1 font-mono" id="notif-meta">Trx ID: 894201</div>
+                                            </div>
+                                            <div class="text-[10px] text-gray-500 whitespace-nowrap">Now</div>
+                                        </div>
+                                        <!-- Parse FX -->
+                                        <div class="parse-overlay" id="parse-overlay">
+                                            <div class="flex flex-col items-center gap-1">
+                                                <div class="text-[10px] uppercase tracking-widest">Parsing Notification</div>
+                                                <div class="text-[9px] opacity-70" id="parse-code">RAW: ETxn...</div>
+                                            </div>
+                                            <div class="scanline" id="scanline"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+                            <div class="phone-reflection"></div>
+                        </div>
+                        
+                        <!-- Ambient Shadow -->
+                        <div class="absolute -bottom-12 left-1/2 -translate-x-1/2 w-[80%] h-[40px] bg-spend-500/20 blur-3xl rounded-full"></div>
+                    </div>
+
+                    <!-- Floating badges around phone -->
+                    <div class="absolute top-20 right-10 px-4 py-2 rounded-xl bg-white/5 border border-white/10 backdrop-blur-md text-xs font-mono text-spend-400 animate-bounce" style="animation-duration: 3s;">
+                        Notification Listener: Active
+                    </div>
+                    <div class="absolute bottom-32 left-0 px-4 py-2 rounded-xl bg-white/5 border border-white/10 backdrop-blur-md text-xs font-mono text-blue-400" style="animation: float 4s ease-in-out infinite;">
+                        Balance Synced: Just Now
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TRUST / STATS -->
+        <section class="py-20 border-y border-white/5 bg-white/[0.01]">
+            <div class="max-w-7xl mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-8">
+                <div class="text-center stat-item">
+                    <div class="text-4xl font-display font-bold text-white mb-1">0.3s</div>
+                    <div class="text-sm text-gray-500">Parse Time</div>
+                </div>
+                <div class="text-center stat-item">
+                    <div class="text-4xl font-display font-bold text-white mb-1">100%</div>
+                    <div class="text-sm text-gray-500">Offline First</div>
+                </div>
+                <div class="text-center stat-item">
+                    <div class="text-4xl font-display font-bold text-white mb-1">Rs. 0</div>
+                    <div class="text-sm text-gray-500">To Use</div>
+                </div>
+                <div class="text-center stat-item">
+                    <div class="text-4xl font-display font-bold text-white mb-1">∞</div>
+                    <div class="text-sm text-gray-500">Transactions</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- INTERACTIVE DEMO SECTION -->
+        <section id="demo" class="py-32 relative overflow-hidden">
+            <div class="max-w-7xl mx-auto px-6">
+                <div class="max-w-3xl mx-auto text-center mb-20">
+                    <h2 class="section-title mb-6">See the <span class="gradient-text">magic</span> happen</h2>
+                    <p class="text-gray-400 text-lg">Watch how a raw Easypaisa notification is intercepted, decrypted, and transformed into structured financial data instantly.</p>
+                </div>
+
+                <div class="grid lg:grid-cols-2 gap-16 items-center">
+                    <!-- Controls -->
+                    <div class="space-y-8">
+                        <div class="p-8 rounded-3xl bg-white/[0.02] border border-white/[0.06] relative overflow-hidden group">
+                            <div class="absolute inset-0 bg-gradient-to-br from-spend-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                            <h3 class="text-xl font-display font-bold mb-4">Trigger Simulation</h3>
+                            <p class="text-sm text-gray-400 mb-6">Push a mock Easypaisa notification to the device and observe the parser engine.</p>
+                            
+                            <div class="flex flex-wrap gap-4">
+                                <button onclick="simulateTransaction('received')" class="magnetic-btn bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/30 !shadow-none">
+                                    ↓ Simulate Received
+                                </button>
+                                <button onclick="simulateTransaction('sent')" class="magnetic-btn bg-rose-500/10 text-rose-400 border border-rose-500/30 hover:bg-rose-500/20 !shadow-none">
+                                    ↑ Simulate Sent
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Terminal Log -->
+                        <div class="rounded-2xl bg-black/40 border border-white/10 p-6 font-mono text-xs leading-relaxed h-64 overflow-y-auto" id="console-log">
+                            <div class="text-gray-500 mb-2">// SpendSense Parser Engine Log</div>
+                            <div class="text-spend-400">> Engine initialized...</div>
+                            <div class="text-spend-400">> Notification listener bound to Easypaisa package</div>
+                            <div class="text-gray-400">> Waiting for incoming payload...</div>
+                        </div>
+                    </div>
+
+                    <!-- Large Visualizer -->
+                    <div class="relative h-[500px] rounded-3xl bg-gradient-to-b from-white/[0.03] to-transparent border border-white/[0.06] flex items-center justify-center overflow-hidden" id="viz-container">
+                        <div class="absolute inset-0 flex items-center justify-center">
+                            <div class="w-64 h-64 rounded-full border border-spend-500/20 animate-ping" style="animation-duration: 3s;"></div>
+                            <div class="w-48 h-48 rounded-full border border-spend-500/30 animate-ping absolute" style="animation-duration: 3s; animation-delay: 0.5s;"></div>
+                        </div>
+                        
+                        <div class="relative z-10 text-center">
+                            <div class="w-24 h-24 rounded-3xl bg-gradient-to-br from-spend-500 to-spend-700 mx-auto mb-6 flex items-center justify-center shadow-2xl shadow-spend-500/20">
+                                <svg class="w-10 h-10 text-black" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                            </div>
+                            <div class="text-2xl font-display font-bold mb-2" id="viz-status">Idle</div>
+                            <div class="text-sm text-gray-500 font-mono">Parser Core v2.4.0</div>
+                        </div>
+
+                        <!-- Particle burst container -->
+                        <div id="particle-container" class="absolute inset-0 pointer-events-none"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- FEATURES -->
+        <section id="features" class="py-32 relative">
+            <div class="max-w-7xl mx-auto px-6">
+                <div class="mb-20">
+                    <h2 class="section-title max-w-2xl">Everything you need, <br/>nothing you don't</h2>
+                </div>
+
+                <div class="grid md:grid-cols-3 gap-6">
+                    <div class="feature-card group" data-tilt>
+                        <div class="feature-icon group-hover:scale-110 transition-transform">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                        </div>
+                        <h3 class="text-xl font-display font-bold mb-3">Instant Parse</h3>
+                        <p class="text-gray-400 text-sm leading-relaxed">
+                            The millisecond an Easypaisa notification hits your status bar, our engine extracts amount, sender, fees, and transaction ID without opening the app.
+                        </p>
+                    </div>
+
+                    <div class="feature-card group" data-tilt>
+                        <div class="feature-icon group-hover:scale-110 transition-transform">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                        </div>
+                        <h3 class="text-xl font-display font-bold mb-3">Fully Private</h3>
+                        <p class="text-gray-400 text-sm leading-relaxed">
+                            All parsing happens locally on your device. No data ever leaves your phone. We don't use the internet for transaction processing.
+                        </p>
+                    </div>
+
+                    <div class="feature-card group" data-tilt>
+                        <div class="feature-icon group-hover:scale-110 transition-transform">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                        </div>
+                        <h3 class="text-xl font-display font-bold mb-3">Smart Analytics</h3>
+                        <p class="text-gray-400 text-sm leading-relaxed">
+                            Visualize your spending habits with auto-generated charts. Track income vs expense weekly, monthly, or customize your own date ranges.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- HOW IT WORKS -->
+        <section id="how-it-works" class="py-32 bg-dark-800/30 border-y border-white/5">
+            <div class="max-w-5xl mx-auto px-6">
+                <div class="text-center mb-20">
+                    <h2 class="section-title">How it <span class="gradient-text">works</span></h2>
+                </div>
+
+                <div class="relative">
+                    <!-- Connector Line -->
+                    <div class="absolute left-8 md:left-1/2 top-0 bottom-0 w-px bg-gradient-to-b from-spend-500/50 via-spend-500/20 to-transparent transform md:-translate-x-1/2"></div>
+
+                    <div class="space-y-24">
+                        <!-- Step 1 -->
+                        <div class="relative flex flex-col md:flex-row items-center gap-8 md:gap-16">
+                            <div class="flex-1 text-center md:text-right order-2 md:order-1">
+                                <div class="text-sm font-mono text-spend-500 mb-2">STEP 01</div>
+                                <h3 class="text-2xl font-display font-bold mb-3">Grant Notification Access</h3>
+                                <p class="text-gray-400 leading-relaxed">Enable SpendSense to read notifications. We only filter for Easypaisa packages—everything else is ignored.</p>
+                            </div>
+                            <div class="w-16 h-16 rounded-full bg-dark-900 border border-spend-500/50 flex items-center justify-center relative z-10 shadow-[0_0_30px_rgba(0,208,132,0.2)] order-1 md:order-2">
+                                <span class="font-display font-bold text-xl">1</span>
+                            </div>
+                            <div class="flex-1 order-3 hidden md:block"></div>
+                        </div>
+
+                        <!-- Step 2 -->
+                        <div class="relative flex flex-col md:flex-row items-center gap-8 md:gap-16">
+                            <div class="flex-1 hidden md:block order-1"></div>
+                            <div class="w-16 h-16 rounded-full bg-dark-900 border border-spend-500/50 flex items-center justify-center relative z-10 shadow-[0_0_30px_rgba(0,208,132,0.2)] order-1 md:order-2">
+                                <span class="font-display font-bold text-xl">2</span>
+                            </div>
+                            <div class="flex-1 text-center md:text-left order-2 md:order-3">
+                                <div class="text-sm font-mono text-spend-500 mb-2">STEP 02</div>
+                                <h3 class="text-2xl font-display font-bold mb-3">Transact Normally</h3>
+                                <p class="text-gray-400 leading-relaxed">Send or receive money via Easypaisa. You will receive the standard SMS and Push notification. SpendSense wakes up automatically.</p>
+                            </div>
+                        </div>
+
+                        <!-- Step 3 -->
+                        <div class="relative flex flex-col md:flex-row items-center gap-8 md:gap-16">
+                            <div class="flex-1 text-center md:text-right order-2 md:order-1">
+                                <div class="text-sm font-mono text-spend-500 mb-2">STEP 03</div>
+                                <h3 class="text-2xl font-display font-bold mb-3">Auto-Updated Ledger</h3>
+                                <p class="text-gray-400 leading-relaxed">Your balance, income, expense, and transaction history update instantly. Zero input required.</p>
+                            </div>
+                            <div class="w-16 h-16 rounded-full bg-dark-900 border border-spend-500/50 flex items-center justify-center relative z-10 shadow-[0_0_30px_rgba(0,208,132,0.2)] order-1 md:order-2">
+                                <span class="font-display font-bold text-xl">3</span>
+                            </div>
+                            <div class="flex-1 order-3 hidden md:block"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- DOWNLOAD CTA -->
+        <section class="py-40 relative overflow-hidden flex items-center justify-center">
+            <div class="absolute inset-0 bg-gradient-to-t from-spend-900/20 to-transparent"></div>
+            
+            <div class="relative z-10 text-center px-6 max-w-4xl mx-auto">
+                <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-spend-400 to-spend-600 mx-auto mb-8 flex items-center justify-center text-black text-3xl font-bold shadow-2xl shadow-spend-500/30 animate-bounce" style="animation-duration: 2s;">
+                    S
+                </div>
+                <h2 class="section-title mb-6">Ready to automate <br/>your <span class="gradient-text">finances</span>?</h2>
+                <p class="text-gray-400 text-lg mb-10 max-w-xl mx-auto">
+                    Download the APK directly. Just allow installation from unknown sources, grant notification access, and you're set.
+                </p>
+                
+                <a href="spendsense.apk" download class="magnetic-btn text-lg px-10 py-5 inline-flex group">
+                    <span>Download spendsense.apk</span>
+                    <svg class="w-5 h-5 ml-3 group-hover:translate-y-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                </a>
+                
+                <div class="mt-8 flex items-center justify-center gap-2 text-xs text-gray-600 font-mono">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                    SHA-256 Verified • 14.2MB • Android 8+
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="border-t border-white/5 py-12 bg-dark-950">
+            <div class="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6">
+                <div class="flex items-center gap-2 font-display font-bold text-lg">
+                    <div class="w-6 h-6 rounded bg-spend-500 flex items-center justify-center text-black text-xs">S</div>
+                    SpendSense
+                </div>
+                <div class="text-sm text-gray-600">
+                    © 2025 SpendSense. Not affiliated with Easypaisa / Telenor.
+                </div>
+                <div class="flex gap-6 text-sm text-gray-500">
+                    <a href="#" class="hover:text-white transition-colors">Privacy</a>
+                    <a href="#" class="hover:text-white transition-colors">Terms</a>
+                </div>
+            </div>
+        </footer>
+    </main>
+
+    <script>
+        // Register GSAP plugins
+        gsap.registerPlugin(ScrollTrigger);
+
+        // --- LOADER ---
+        const loaderTimeline = gsap.timeline({
+            onComplete: () => {
+                gsap.to("#loader", { opacity: 0, duration: 0.8, pointerEvents: "none" });
+                initEntranceAnimations();
+            }
+        });
+        loaderTimeline.to("#loader-circle", { strokeDashoffset: 0, duration: 1.5, ease: "power2.inOut" });
+
+        // --- CURSOR ---
+        const cursor = document.getElementById('cursor');
+        let mouseX = 0, mouseY = 0, cursorX = 0, cursorY = 0;
+        
+        document.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        });
+
+        function animateCursor() {
+            cursorX += (mouseX - cursorX) * 0.15;
+            cursorY += (mouseY - cursorY) * 0.15;
+            cursor.style.left = cursorX + 'px';
+            cursor.style.top = cursorY + 'px';
+            requestAnimationFrame(animateCursor);
+        }
+        animateCursor();
+
+        document.querySelectorAll('a, button, [data-tilt]').forEach(el => {
+            el.addEventListener('mouseenter', () => cursor.classList.add('hovered'));
+            el.addEventListener('mouseleave', () => cursor.classList.remove('hovered'));
+        });
+
+        // --- THREE.JS BACKGROUND ---
+        function initThree() {
+            const canvas = document.getElementById('webgl-bg');
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            const particlesGeometry = new THREE.BufferGeometry();
+            const particlesCount = 600;
+            const posArray = new Float32Array(particlesCount * 3);
+            for(let i = 0; i < particlesCount * 3; i++) {
+                posArray[i] = (Math.random() - 0.5) * 12;
+            }
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            
+            const particlesMaterial = new THREE.PointsMaterial({
+                size: 0.02,
+                color: 0x00d084,
+                transparent: true,
+                opacity: 0.6,
+                blending: THREE.AdditiveBlending
+            });
+            const particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+            scene.add(particlesMesh);
+
+            camera.position.z = 3;
+
+            let targetX = 0, targetY = 0;
+            document.addEventListener('mousemove', (e) => {
+                targetX = (e.clientX / window.innerWidth) * 2 - 1;
+                targetY = -(e.clientY / window.innerHeight) * 2 + 1;
+            });
+
+            function animate() {
+                requestAnimationFrame(animate);
+                particlesMesh.rotation.y += 0.001;
+                particlesMesh.rotation.x += 0.0005;
+                
+                // Subtle mouse parallax
+                particlesMesh.rotation.y += (targetX * 0.2 - particlesMesh.rotation.y) * 0.02;
+                particlesMesh.rotation.x += (targetY * 0.2 - particlesMesh.rotation.x) * 0.02;
+
+                renderer.render(scene, camera);
+            }
+            animate();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+        initThree();
+
+        // --- 3D PHONE TILT ---
+        const heroStage = document.getElementById('hero-stage');
+        const heroPhone = document.getElementById('hero-phone');
+        
+        heroStage.addEventListener('mousemove', (e) => {
+            const rect = heroStage.getBoundingClientRect();
+            const x = (e.clientX - rect.left) / rect.width - 0.5;
+            const y = (e.clientY - rect.top) / rect.height - 0.5;
+            
+            gsap.to(heroPhone, {
+                rotateY: x * 40,
+                rotateX: -y * 40,
+                duration: 0.5,
+                ease: "power2.out"
+            });
+        });
+
+        heroStage.addEventListener('mouseleave', () => {
+            gsap.to(heroPhone, {
+                rotateY: 0,
+                rotateX: 0,
+                duration: 1,
+                ease: "elastic.out(1, 0.5)"
+            });
+        });
+
+        // --- ENTRANCE ANIMATIONS ---
+        function initEntranceAnimations() {
+            gsap.from(".hero-content > *", {
+                y: 60,
+                opacity: 0,
+                duration: 1,
+                stagger: 0.15,
+                ease: "power3.out"
+            });
+
+            gsap.from(".stat-item", {
+                scrollTrigger: { trigger: ".stat-item", start: "top 85%" },
+                y: 30,
+                opacity: 0,
+                duration: 0.8,
+                stagger: 0.1,
+                ease: "power2.out"
+            });
+
+            gsap.from(".feature-card", {
+                scrollTrigger: { trigger: "#features", start: "top 70%" },
+                y: 100,
+                opacity: 0,
+                duration: 0.8,
+                stagger: 0.2,
+                ease: "power3.out"
+            });
+        }
+
+        // --- AUTO PLAY HERO NOTIFICATIONS ---
+        let balance = 45200;
+        let income = 82400;
+        let expense = 37200;
+        const heroNotif = document.getElementById('hero-notification');
+        const notifText = document.getElementById('notif-text');
+        const notifMeta = document.getElementById('notif-meta');
+        const parseOverlay = document.getElementById('parse-overlay');
+        const scanline = document.getElementById('scanline');
+        const heroTxList = document.getElementById('hero-tx-list');
+
+        const mockData = [
+            { type: 'received', name: 'Ali Raza', amount: 3500, id: 'TXN-99201' },
+            { type: 'sent', name: 'Mobile Load', amount: 500, id: 'TXN-99202' },
+            { type: 'received', name: 'Fatima Noor', amount: 12000, id: 'TXN-99203' },
+        ];
+
+        function runHeroDemo() {
+            let i = 0;
+            const interval = setInterval(() => {
+                if(i >= mockData.length) { clearInterval(interval); return; }
+                triggerNotification(mockData[i], true);
+                i++;
+            }, 3500);
+        }
+        setTimeout(runHeroDemo, 2000);
+
+        // --- NOTIFICATION SIMULATION ENGINE ---
+        function triggerNotification(data, silent = false) {
+            // Update text
+            notifText.textContent = data.type === 'received' 
+                ? `You have received Rs. ${data.amount.toLocaleString()}` 
+                : `You sent Rs. ${data.amount.toLocaleString()}`;
+            notifMeta.textContent = `${data.name} • ${data.id}`;
+            
+            // Show Notification
+            heroNotif.classList.add('active');
+            
+            if(!silent) logToConsole(`Intercepted Easypaisa payload: ${data.id}`);
+
+            // Parse sequence
+            setTimeout(() => {
+                parseOverlay.style.opacity = '1';
+                scanline.style.opacity = '1';
+                gsap.fromTo(scanline, {top: '0%'}, {top: '100%', duration: 0.8, ease: "power1.inOut"});
+                
+                if(!silent) logToConsole(`Parsing amount: Rs. ${data.amount}...`);
+
+                setTimeout(() => {
+                    parseOverlay.style.opacity = '0';
+                    scanline.style.opacity = '0';
+                    heroNotif.classList.remove('active');
+                    
+                    // Update App UI
+                    updateAppUI(data);
+                    
+                    if(!silent) {
+                        logToConsole(`Transaction committed to local DB`);
+                        spawnParticles();
+                    }
+                }, 1000);
+            }, 1200);
+        }
+
+        function updateAppUI(data) {
+            const oldBalance = balance;
+            if(data.type === 'received') {
+                balance += data.amount;
+                income += data.amount;
+                document.getElementById('hero-income').textContent = 'Rs. ' + income.toLocaleString();
+            } else {
+                balance -= data.amount;
+                expense += data.amount;
+                document.getElementById('hero-expense').textContent = 'Rs. ' + expense.toLocaleString();
+            }
+
+            // Animate Balance
+            gsap.to({ val: oldBalance }, {
+                val: balance,
+                duration: 1.5,
+                ease: "power2.out",
+                onUpdate: function() {
+                    document.getElementById('hero-balance').textContent = 'Rs. ' + Math.floor(this.targets()[0].val).toLocaleString();
+                }
+            });
+
+            // Add Transaction Row
+            const txItem = document.createElement('div');
+            txItem.className = 'tx-item';
+            txItem.innerHTML = `
+                <div class="tx-icon ${data.type === 'sent' ? 'sent' : ''}">${data.type === 'received' ? '↓' : '↑'}</div>
+                <div class="tx-details">
+                    <div class="tx-title">${data.name}</div>
+                    <div class="tx-sub">Just now</div>
+                </div>
+                <div class="tx-amt ${data.type}">${data.type === 'received' ? '+' : '-'}${data.amount.toLocaleString()}</div>
+            `;
+            
+            heroTxList.insertBefore(txItem, heroTxList.firstChild);
+            
+            // Remove last if too many
+            if(heroTxList.children.length > 4) {
+                heroTxList.lastChild.remove();
+            }
+
+            // Animate in
+            requestAnimationFrame(() => {
+                txItem.classList.add('show');
+                gsap.from(txItem, { height: 0, opacity: 0, duration: 0.4 });
+            });
+
+            // Animate bars slightly
+            const bars = document.querySelectorAll('.bar');
+            gsap.to(bars[Math.floor(Math.random()*bars.length)], {
+                scaleY: 1.2 + Math.random(),
+                duration: 0.5,
+                yoyo: true,
+                repeat: 1
+            });
+        }
+
+        function logToConsole(text) {
+            const consoleEl = document.getElementById('console-log');
+            const line = document.createElement('div');
+            line.className = 'text-gray-300';
+            line.textContent = `> ${text}`;
+            consoleEl.appendChild(line);
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+
+        // --- DEMO BUTTONS ---
+        window.simulateTransaction = function(type) {
+            const names = type === 'received' 
+                ? ['Zara Ahmed', 'Bilal Khan', 'TradingView Refund', 'Bonus Received'] 
+                : ['Electricity Bill', 'Supermarket', 'Internet Package', 'Uber Ride'];
+            
+            const data = {
+                type: type,
+                name: names[Math.floor(Math.random() * names.length)],
+                amount: Math.floor(Math.random() * 5000) + 100,
+                id: 'TXN-' + Math.floor(10000 + Math.random() * 90000)
+            };
+
+            const statusEl = document.getElementById('viz-status');
+            statusEl.textContent = type === 'received' ? 'PARSING CREDIT...' : 'PARSING DEBIT...';
+            statusEl.className = 'text-2xl font-display font-bold mb-2 ' + (type === 'received' ? 'text-emerald-400' : 'text-rose-400');
+
+            triggerNotification(data);
+
+            setTimeout(() => {
+                statusEl.textContent = 'Idle';
+                statusEl.className = 'text-2xl font-display font-bold mb-2 text-white';
+            }, 3000);
+        };
+
+        // --- PARTICLE BURST FOR DEMO ---
+        function spawnParticles() {
+            const container = document.getElementById('particle-container');
+            const colors = ['#00d084', '#00e68a', '#ffffff'];
+            for(let i = 0; i < 20; i++) {
+                const p = document.createElement('div');
+                p.className = 'dl-particle';
+                p.style.left = '50%';
+                p.style.top = '50%';
+                p.style.background = colors[Math.floor(Math.random() * colors.length)];
+                container.appendChild(p);
+
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 50 + Math.random() * 150;
+                gsap.to(p, {
+                    x: Math.cos(angle) * dist,
+                    y: Math.sin(angle) * dist,
+                    opacity: 0,
+                    duration: 1 + Math.random(),
+                    ease: "power2.out",
+                    onComplete: () => p.remove()
+                });
+            }
+        }
+
+        // --- 3D TILT CARDS ---
+        document.querySelectorAll('[data-tilt]').forEach(card => {
+            card.addEventListener('mousemove', (e) => {
+                const rect = card.getBoundingClientRect();
+                const x = (e.clientX - rect.left) / rect.width - 0.5;
+                const y = (e.clientY - rect.top) / rect.height - 0.5;
+                card.style.transform = `perspective(1000px) rotateY(${x * 10}deg) rotateX(${-y * 10}deg) scale3d(1.02, 1.02, 1.02)`;
+            });
+            card.addEventListener('mouseleave', () => {
+                card.style.transform = 'perspective(1000px) rotateY(0) rotateX(0) scale3d(1, 1, 1)';
+            });
+        });
+
+        // --- MAGNETIC BUTTONS ---
+        document.querySelectorAll('.magnetic-btn').forEach(btn => {
+            btn.addEventListener('mousemove', (e) => {
+                const rect = btn.getBoundingClientRect();
+                const x = e.clientX - rect.left - rect.width / 2;
+                const y = e.clientY - rect.top - rect.height / 2;
+                btn.style.transform = `translate(${x * 0.2}px, ${y * 0.2}px)`;
+            });
+            btn.addEventListener('mouseleave', () => {
+                btn.style.transform = 'translate(0, 0)';
+            });
+        });
+
+        // --- SMOOTH SCROLL FOR ANCHORS ---
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if(target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+
+    </script>
+</body>
+</html>
